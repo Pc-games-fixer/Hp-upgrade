@@ -1,0 +1,62 @@
+# HP Upgrade v1
+# Fixes Harry Potter PC games. You choose which games to fix.
+# Nothing is changed until you pick a game.
+
+Add-Type -AssemblyName System.Windows.Forms
+$W = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Width
+$H = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Height
+
+function Fix-Game($Name) {
+    Write-Host "`n--- $Name ---" -ForegroundColor Cyan
+    $folder = Read-Host "Paste the game folder path (for example C:\Games\HP2)"
+    $folder = $folder.Trim('"')
+    if (-not (Test-Path $folder)) {
+        Write-Host "Folder not found!" -ForegroundColor Red
+        return
+    }
+
+    # Find every .ini file that contains a resolution setting
+    $inis = Get-ChildItem $folder -Recurse -Filter *.ini |
+        Where-Object { (Get-Content $_.FullName -Raw) -match 'FullscreenViewportX' }
+
+    if (-not $inis) {
+        Write-Host "No INI file found. Have you started the game once?" -ForegroundColor Red
+        return
+    }
+
+    foreach ($ini in $inis) {
+        # Make a backup first, so you can undo the fix
+        Copy-Item $ini.FullName "$($ini.FullName).bak" -Force
+
+        $t = Get-Content $ini.FullName -Raw
+        $t = $t -replace 'FullscreenViewportX=\d+', "FullscreenViewportX=$W"
+        $t = $t -replace 'FullscreenViewportY=\d+', "FullscreenViewportY=$H"
+        $t = $t -replace 'WindowedViewportX=\d+',   "WindowedViewportX=$W"
+        $t = $t -replace 'WindowedViewportY=\d+',   "WindowedViewportY=$H"
+        $t = $t -replace 'UsePrecache=True', 'UsePrecache=False'
+        $t = $t -replace 'Use16bit=True', 'Use16bit=False'
+        $t = $t -replace 'Use16bitTextures=True', 'Use16bitTextures=False'
+        Set-Content $ini.FullName $t
+
+        Write-Host "Fixed: $($ini.Name) -> ${W}x${H}" -ForegroundColor Green
+    }
+}
+
+while ($true) {
+    Write-Host "`n=== HP UPGRADE ===" -ForegroundColor Yellow
+    Write-Host "Your screen: ${W}x${H}"
+    Write-Host "[1] HP1 - Philosopher's Stone"
+    Write-Host "[2] HP2 - Chamber of Secrets"
+    Write-Host "[3] HP3 - Prisoner of Azkaban"
+    Write-Host "[0] Exit"
+    $choice = Read-Host "Choose games to fix (for example 1,3)"
+    if ($choice -eq '0') { break }
+
+    foreach ($n in $choice -split ',') {
+        switch ($n.Trim()) {
+            '1' { Fix-Game "HP1 - Philosopher's Stone" }
+            '2' { Fix-Game "HP2 - Chamber of Secrets" }
+            '3' { Fix-Game "HP3 - Prisoner of Azkaban" }
+        }
+    }
+}
